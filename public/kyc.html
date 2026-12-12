@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KYC Verification — ChatConnect</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/" class="navbar-brand">💬 ChatConnect</a>
+    <div class="navbar-nav">
+      <button onclick="logout()" class="btn btn-secondary btn-sm">Logout</button>
+    </div>
+  </div>
+</nav>
+<div class="container" style="max-width:640px;padding:40px 20px">
+  <div id="kyc-pending" style="display:none">
+    <div class="alert alert-warning">⏳ Your KYC is under review. Admin will verify within 24 hours. You'll receive 200 points upon approval.</div>
+  </div>
+  <div id="kyc-rejected" style="display:none">
+    <div class="alert alert-danger" id="rejection-msg"></div>
+  </div>
+  <div id="kyc-form-section">
+    <div class="page-header">
+      <h1 class="page-title">🪪 Aadhaar KYC Verification</h1>
+      <p class="page-subtitle">Required to start chatting. Your data is secure and only used for identity verification.</p>
+    </div>
+    <div class="alert alert-info">📌 Upon successful KYC verification, you'll receive <strong>200 welcome points</strong> to start chatting!</div>
+    <div class="card" style="margin-bottom:20px">
+      <div id="alert-box"></div>
+      <form id="kyc-form">
+        <div class="form-group">
+          <label class="form-label">Aadhaar Number *</label>
+          <input type="text" class="form-control" id="aadhaar_number" placeholder="XXXX XXXX XXXX" maxlength="14" required>
+          <div class="form-hint">12-digit Aadhaar card number (spaces allowed)</div>
+        </div>
+
+        <div class="kyc-step">
+          <div class="kyc-step-num">1</div>
+          <div style="flex:1">
+            <div style="font-weight:700;margin-bottom:4px">Aadhaar Card — Front</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Upload a clear photo of the front side of your Aadhaar card</div>
+            <div class="upload-box" id="front-box" onclick="document.getElementById('aadhaar_front').click()">
+              <div class="upload-icon">📷</div>
+              <div style="font-weight:600;margin-bottom:4px">Click to upload front side</div>
+              <div style="font-size:12px;color:var(--text-muted)">JPG, PNG, PDF up to 5MB</div>
+              <img id="front-preview" class="upload-preview" style="display:none">
+            </div>
+            <input type="file" id="aadhaar_front" accept=".jpg,.jpeg,.png,.pdf" style="display:none" onchange="previewFile(this,'front-preview','front-box')">
+          </div>
+        </div>
+
+        <div class="kyc-step">
+          <div class="kyc-step-num">2</div>
+          <div style="flex:1">
+            <div style="font-weight:700;margin-bottom:4px">Aadhaar Card — Back</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Upload a clear photo of the back side of your Aadhaar card</div>
+            <div class="upload-box" id="back-box" onclick="document.getElementById('aadhaar_back').click()">
+              <div class="upload-icon">📷</div>
+              <div style="font-weight:600;margin-bottom:4px">Click to upload back side</div>
+              <div style="font-size:12px;color:var(--text-muted)">JPG, PNG, PDF up to 5MB</div>
+              <img id="back-preview" class="upload-preview" style="display:none">
+            </div>
+            <input type="file" id="aadhaar_back" accept=".jpg,.jpeg,.png,.pdf" style="display:none" onchange="previewFile(this,'back-preview','back-box')">
+          </div>
+        </div>
+
+        <div class="kyc-step">
+          <div class="kyc-step-num">3</div>
+          <div style="flex:1">
+            <div style="font-weight:700;margin-bottom:4px">Live Selfie</div>
+            <div style="font-size:13px;color:var(--text-muted);margin-bottom:10px">Take or upload a clear selfie for face matching</div>
+            <div class="upload-box" id="selfie-box" onclick="document.getElementById('selfie').click()">
+              <div class="upload-icon">🤳</div>
+              <div style="font-weight:600;margin-bottom:4px">Click to upload selfie</div>
+              <div style="font-size:12px;color:var(--text-muted)">JPG, PNG up to 5MB</div>
+              <img id="selfie-preview" class="upload-preview" style="display:none">
+            </div>
+            <input type="file" id="selfie" accept=".jpg,.jpeg,.png" capture="user" style="display:none" onchange="previewFile(this,'selfie-preview','selfie-box')">
+          </div>
+        </div>
+
+        <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px;margin-bottom:18px;font-size:13px;color:var(--text-muted)">
+          🔒 <strong style="color:var(--text)">Privacy Notice:</strong> Your Aadhaar details are used only for identity verification and are not shared with other users.
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%" id="submit-btn">
+          <span id="submit-btn-text">Submit for Verification</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="/js/main.js"></script>
+<script>
+function previewFile(input, previewId, boxId) {
+  const file = input.files[0];
+  if (!file) return;
+  const preview = document.getElementById(previewId);
+  const box = document.getElementById(boxId);
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader();
+    reader.onload = e => {
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  } else {
+    preview.style.display = 'none';
+    box.querySelector('div:nth-child(2)').textContent = '✅ ' + file.name;
+  }
+  box.style.borderColor = 'var(--success)';
+}
+
+document.getElementById('aadhaar_number').addEventListener('input', function() {
+  let v = this.value.replace(/\D/g,'').substring(0,12);
+  this.value = v.replace(/(\d{4})(?=\d)/g,'$1 ');
+});
+
+document.getElementById('kyc-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const aadhaar = document.getElementById('aadhaar_number').value.replace(/\s/g,'');
+  if (aadhaar.length !== 12) {
+    document.getElementById('alert-box').innerHTML = '<div class="alert alert-danger">Please enter a valid 12-digit Aadhaar number</div>';
+    return;
+  }
+  if (!document.getElementById('aadhaar_front').files[0]) {
+    document.getElementById('alert-box').innerHTML = '<div class="alert alert-danger">Please upload Aadhaar front side</div>';
+    return;
+  }
+  if (!document.getElementById('aadhaar_back').files[0]) {
+    document.getElementById('alert-box').innerHTML = '<div class="alert alert-danger">Please upload Aadhaar back side</div>';
+    return;
+  }
+  if (!document.getElementById('selfie').files[0]) {
+    document.getElementById('alert-box').innerHTML = '<div class="alert alert-danger">Please upload your selfie</div>';
+    return;
+  }
+  const btn = document.getElementById('submit-btn');
+  const btnText = document.getElementById('submit-btn-text');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Uploading...';
+  const formData = new FormData();
+  formData.append('aadhaar_number', aadhaar);
+  formData.append('aadhaar_front', document.getElementById('aadhaar_front').files[0]);
+  formData.append('aadhaar_back', document.getElementById('aadhaar_back').files[0]);
+  formData.append('selfie', document.getElementById('selfie').files[0]);
+  try {
+    const res = await fetch('/api/kyc/submit', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('kyc-form-section').style.display = 'none';
+      document.getElementById('kyc-pending').style.display = 'block';
+      showToast(data.message, 'success');
+    } else {
+      document.getElementById('alert-box').innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+      btn.disabled = false;
+      btnText.textContent = 'Submit for Verification';
+    }
+  } catch (err) {
+    document.getElementById('alert-box').innerHTML = '<div class="alert alert-danger">Network error. Please try again.</div>';
+    btn.disabled = false;
+    btnText.textContent = 'Submit for Verification';
+  }
+});
+
+async function checkKycStatus() {
+  try {
+    const res = await fetch('/api/kyc/status');
+    if (res.status === 401) { window.location.href='/login'; return; }
+    const data = await res.json();
+    if (data.kycStatus === 'verified') { window.location.href='/dashboard'; return; }
+    if (data.kycStatus === 'submitted') {
+      document.getElementById('kyc-form-section').style.display='none';
+      document.getElementById('kyc-pending').style.display='block';
+    }
+    if (data.kycStatus === 'rejected') {
+      document.getElementById('kyc-rejected').style.display='block';
+      document.getElementById('rejection-msg').innerHTML = `❌ KYC Rejected: ${data.document?.rejection_reason || 'Documents not verified'}. Please resubmit.`;
+    }
+  } catch (_) {}
+}
+checkKycStatus();
+</script>
+</body>
+</html>

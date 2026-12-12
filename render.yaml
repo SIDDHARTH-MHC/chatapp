@@ -1,0 +1,40 @@
+# ChatConnect on Render — Web Service + persistent uploads disk.
+# MySQL is NOT provided by Render; use an external host (PlanetScale, Aiven, Railway, etc.)
+# and set DB_* env vars in the Dashboard or below.
+
+services:
+  - type: web
+    name: chatconnect
+    runtime: node
+    plan: starter
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /
+    disk:
+      name: chat-uploads
+      mountPath: /opt/render/project/src/uploads
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: INITIAL_POINTS
+        value: "200"
+      - key: POINTS_COST_PER_WORD
+        value: "2"
+      - key: POINTS_REWARD_PER_WORD
+        value: "1"

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat — ChatConnect</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body style="overflow:hidden">
+<div class="chat-layout">
+  <!-- Sidebar -->
+  <div class="chat-sidebar" id="chat-sidebar">
+    <div class="chat-sidebar-header">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <a href="/dashboard" style="color:var(--text-muted);font-size:14px">← Back</a>
+        <div class="points-chip" id="sidebar-points">⚡ -- pts</div>
+      </div>
+      <div style="font-size:16px;font-weight:700">💬 Messages</div>
+    </div>
+    <div class="chat-list" id="conversation-list">
+      <div style="text-align:center;padding:40px"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <!-- Main chat area -->
+  <div class="chat-main" id="chat-main">
+    <div id="chat-placeholder" style="flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;color:var(--text-muted)">
+      <div style="font-size:48px">💬</div>
+      <div style="font-size:18px;font-weight:600;color:var(--text)">Select a conversation</div>
+      <div style="font-size:14px">Choose from your active chats on the left</div>
+      <a href="/dashboard" class="btn btn-primary" style="margin-top:8px">Find People to Chat</a>
+    </div>
+    <div id="active-chat" style="display:none;flex:1;display:none;flex-direction:column">
+      <div class="chat-header">
+        <button onclick="backToList()" class="btn btn-icon" style="display:none" id="back-btn">←</button>
+        <div class="avatar-wrap">
+          <div class="avatar" id="chat-avatar">?</div>
+          <div class="online-dot" id="chat-online-dot" style="display:none"></div>
+        </div>
+        <div style="flex:1">
+          <div style="font-weight:700" id="chat-name">...</div>
+          <div style="font-size:12px;color:var(--text-muted)" id="chat-status">...</div>
+        </div>
+        <div class="points-chip" id="chat-points">⚡ -- pts</div>
+      </div>
+      <div class="chat-messages" id="messages-container"></div>
+      <div id="typing-indicator" style="display:none;padding:6px 20px;font-size:12px;color:var(--text-muted)">✏️ typing...</div>
+      <div class="chat-input-area">
+        <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px" id="cost-hint">Cost: 2 points/word you send • Earn: 1 point/word you receive</div>
+        <div class="chat-input-row">
+          <textarea class="chat-input" id="msg-input" placeholder="Type a message... (2 pts/word)" rows="1" onkeydown="handleKey(event)" oninput="adjustTextarea(this);updateCostPreview()"></textarea>
+          <button class="btn btn-primary" id="send-btn" onclick="sendMessage()" style="border-radius:50%;width:44px;height:44px;padding:0;flex-shrink:0;display:flex;align-items:center;justify-content:center">▶</button>
+        </div>
+        <div id="send-cost-preview" style="font-size:12px;color:var(--warning);margin-top:6px;display:none"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/main.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/js/chat.js"></script>
+</body>
+</html>

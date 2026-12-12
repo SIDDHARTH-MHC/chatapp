@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Profile — ChatConnect</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/dashboard" class="navbar-brand">💬 ChatConnect</a>
+    <div class="navbar-nav">
+      <a href="/dashboard" class="nav-link">Discover</a>
+      <a href="/chat" class="nav-link">Chats</a>
+      <a href="/profile" class="nav-link active">Profile</a>
+      <div class="points-chip" id="nav-points">⚡ -- pts</div>
+      <button onclick="logout()" class="btn btn-secondary btn-sm">Logout</button>
+    </div>
+  </div>
+</nav>
+<div class="container" style="padding:28px 20px;max-width:860px">
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('profile',this)">👤 Profile</div>
+    <div class="tab" onclick="switchTab('points',this)">⚡ Points History</div>
+    <div class="tab" onclick="switchTab('kyc',this)">🪪 KYC Status</div>
+  </div>
+
+  <!-- Profile Tab -->
+  <div id="tab-profile">
+    <div style="display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap;margin-bottom:28px">
+      <div style="text-align:center">
+        <div class="avatar-wrap" style="display:inline-block">
+          <div id="profile-avatar" class="avatar avatar-xl" style="font-size:38px"></div>
+        </div>
+        <div style="margin-top:10px">
+          <label for="avatar-upload" class="btn btn-secondary btn-sm" style="cursor:pointer">📷 Change Photo</label>
+          <input type="file" id="avatar-upload" accept=".jpg,.jpeg,.png,.webp" style="display:none" onchange="uploadAvatar(this)">
+        </div>
+      </div>
+      <div style="flex:1;min-width:240px">
+        <div style="font-size:22px;font-weight:800" id="profile-name">Loading...</div>
+        <div style="color:var(--text-muted);font-size:14px;margin-top:4px" id="profile-meta"></div>
+        <div style="margin-top:10px" id="profile-kyc-badge"></div>
+        <div style="margin-top:16px;font-size:14px;color:var(--text-muted);line-height:1.7" id="profile-bio"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Edit Profile</div>
+      <div id="edit-alert"></div>
+      <form id="edit-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Full Name</label>
+            <input type="text" class="form-control" id="edit-name" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">City</label>
+            <input type="text" class="form-control" id="edit-city" placeholder="Your city">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <select class="form-control form-select" id="edit-state">
+            <option value="">Select State</option>
+            <option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option>
+            <option>Bihar</option><option>Chhattisgarh</option><option>Delhi</option>
+            <option>Goa</option><option>Gujarat</option><option>Haryana</option>
+            <option>Himachal Pradesh</option><option>Jharkhand</option><option>Karnataka</option>
+            <option>Kerala</option><option>Madhya Pradesh</option><option>Maharashtra</option>
+            <option>Manipur</option><option>Meghalaya</option><option>Mizoram</option>
+            <option>Nagaland</option><option>Odisha</option><option>Punjab</option>
+            <option>Rajasthan</option><option>Sikkim</option><option>Tamil Nadu</option>
+            <option>Telangana</option><option>Tripura</option><option>Uttar Pradesh</option>
+            <option>Uttarakhand</option><option>West Bengal</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bio</label>
+          <textarea class="form-control" id="edit-bio" rows="3" placeholder="Tell people about yourself..."></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary" id="save-btn">Save Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Points Tab -->
+  <div id="tab-points" style="display:none">
+    <div class="grid-3" style="gap:16px;margin-bottom:24px">
+      <div class="stat-card">
+        <div class="stat-label">Current Balance</div>
+        <div class="stat-value" style="color:var(--warning)" id="pts-balance">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Earned</div>
+        <div class="stat-value" style="color:var(--success)" id="pts-earned">--</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Spent</div>
+        <div class="stat-value" style="color:var(--danger)" id="pts-spent">--</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Transaction History</div>
+      <div id="transactions-list"></div>
+    </div>
+  </div>
+
+  <!-- KYC Tab -->
+  <div id="tab-kyc" style="display:none">
+    <div class="card">
+      <div class="card-title">🪪 KYC Status</div>
+      <div id="kyc-status-content"></div>
+    </div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="/js/main.js"></script>
+<script>
+let userData = null;
+
+async function init() {
+  try {
+    const res = await fetch('/api/users/me');
+    if (res.status === 401) { window.location.href='/login'; return; }
+    const data = await res.json();
+    userData = data.user;
+    renderProfile(data.user);
+    document.getElementById('nav-points').textContent = '⚡ ' + data.user.points + ' pts';
+  } catch (_) { window.location.href = '/login'; }
+}
+
+function renderProfile(u) {
+  const av = document.getElementById('profile-avatar');
+  if (u.avatar) {
+    av.outerHTML = `<img src="/uploads/avatars/${u.avatar}" class="avatar avatar-xl" style="object-fit:cover" id="profile-avatar">`;
+  } else {
+    av.textContent = u.full_name.charAt(0).toUpperCase();
+  }
+  document.getElementById('profile-name').textContent = u.full_name;
+  document.getElementById('profile-meta').textContent = `${u.gender} • ${u.email} • ${u.phone}${u.city?' • '+u.city:''}${u.state?' • '+u.state:''}`;
+  const kycColors = { verified:'success', submitted:'warning', rejected:'danger', pending:'muted' };
+  const kycLabels = { verified:'✅ KYC Verified', submitted:'⏳ KYC Pending', rejected:'❌ KYC Rejected', pending:'🔴 KYC Required' };
+  document.getElementById('profile-kyc-badge').innerHTML = `<span class="badge badge-${kycColors[u.kyc_status]}">${kycLabels[u.kyc_status]}</span>`;
+  document.getElementById('profile-bio').textContent = u.bio || 'No bio added yet.';
+  document.getElementById('edit-name').value = u.full_name;
+  document.getElementById('edit-city').value = u.city || '';
+  document.getElementById('edit-bio').value = u.bio || '';
+  const stateSelect = document.getElementById('edit-state');
+  for (let o of stateSelect.options) { if (o.value === u.state) { o.selected = true; break; } }
+}
+
+document.getElementById('edit-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('save-btn');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  const res = await fetch('/api/users/profile', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ full_name: document.getElementById('edit-name').value, bio: document.getElementById('edit-bio').value, city: document.getElementById('edit-city').value, state: document.getElementById('edit-state').value })
+  });
+  const data = await res.json();
+  if (data.success) { showToast('Profile updated!', 'success'); init(); }
+  else showToast(data.message, 'error');
+  btn.disabled = false; btn.textContent = 'Save Changes';
+});
+
+async function uploadAvatar(input) {
+  if (!input.files[0]) return;
+  const fd = new FormData();
+  fd.append('avatar', input.files[0]);
+  const res = await fetch('/api/users/avatar', { method: 'POST', body: fd });
+  const data = await res.json();
+  if (data.success) { showToast('Avatar updated!', 'success'); init(); }
+  else showToast(data.message, 'error');
+}
+
+async function loadPoints() {
+  const res = await fetch('/api/users/points/history');
+  const data = await res.json();
+  document.getElementById('pts-balance').textContent = data.balance;
+  let earned = 0, spent = 0;
+  data.transactions.forEach(t => { if (t.type==='credit') earned+=t.amount; else spent+=t.amount; });
+  document.getElementById('pts-earned').textContent = earned;
+  document.getElementById('pts-spent').textContent = spent;
+  const list = document.getElementById('transactions-list');
+  if (!data.transactions.length) {
+    list.innerHTML = '<div class="empty-state"><div class="empty-state-icon">📊</div><div class="empty-state-title">No transactions yet</div></div>';
+    return;
+  }
+  list.innerHTML = `<table class="data-table"><thead><tr><th>Date</th><th>Type</th><th>Amount</th><th>Reason</th><th>Balance After</th></tr></thead><tbody>
+    ${data.transactions.map(t=>`<tr><td>${formatTime(t.created_at)}</td><td><span class="badge badge-${t.type==='credit'?'success':'danger'}">${t.type==='credit'?'+ Earned':'- Spent'}</span></td><td style="font-weight:700;color:${t.type==='credit'?'var(--success)':'var(--danger)'}">${t.type==='credit'?'+':'-'}${t.amount} pts</td><td style="color:var(--text-muted)">${t.reason}</td><td style="font-weight:600">${t.balance_after} pts</td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+async function loadKycStatus() {
+  const res = await fetch('/api/kyc/status');
+  const data = await res.json();
+  const content = document.getElementById('kyc-status-content');
+  const msgs = {
+    verified: '<div class="alert alert-success">✅ Your KYC has been verified. You are a verified user with full access.</div>',
+    submitted: '<div class="alert alert-warning">⏳ Your KYC documents are under review. Admin will verify within 24 hours.</div>',
+    rejected: `<div class="alert alert-danger">❌ Your KYC was rejected: ${data.document?.rejection_reason||'Documents not clear'}. <a href="/kyc">Resubmit KYC</a></div>`,
+    pending: '<div class="alert alert-info">📋 You haven\'t submitted KYC yet. <a href="/kyc">Submit KYC Now</a> to unlock full access and get 200 bonus points.</div>'
+  };
+  content.innerHTML = msgs[data.kycStatus] || '';
+  if (data.document) {
+    content.innerHTML += `<div style="margin-top:16px;color:var(--text-muted);font-size:13px">
+      <div>Aadhaar Number: ****-****-${data.document.aadhaar_number?data.document.aadhaar_number.slice(-4):'****'}</div>
+      <div>Submitted: ${data.document.submitted_at?formatTime(data.document.submitted_at):'—'}</div>
+      ${data.document.reviewed_at?`<div>Reviewed: ${formatTime(data.document.reviewed_at)}</div>`:''}
+    </div>`;
+  }
+}
+
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-profile').style.display = name==='profile'?'block':'none';
+  document.getElementById('tab-points').style.display = name==='points'?'block':'none';
+  document.getElementById('tab-kyc').style.display = name==='kyc'?'block':'none';
+  if (name==='points') loadPoints();
+  if (name==='kyc') loadKycStatus();
+}
+
+init();
+</script>
+</body>
+</html>

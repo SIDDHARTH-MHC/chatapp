@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — ChatConnect</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<nav class="navbar">
+  <div class="container navbar-inner">
+    <a href="/dashboard" class="navbar-brand">💬 ChatConnect</a>
+    <div class="navbar-nav" style="gap:6px">
+      <div class="points-chip" id="nav-points">⚡ -- pts</div>
+      <a href="/dashboard" class="nav-link active">Discover</a>
+      <a href="/chat" class="nav-link" style="position:relative">
+        Chats <span id="unread-badge" style="display:none;background:var(--danger);color:#fff;font-size:10px;font-weight:700;border-radius:10px;padding:1px 6px;margin-left:4px">0</span>
+      </a>
+      <a href="/profile" class="nav-link">Profile</a>
+      <div style="width:36px;height:36px;border-radius:50%;overflow:hidden;cursor:pointer" onclick="window.location.href='/profile'">
+        <div id="nav-avatar" class="avatar avatar-sm" style="width:36px;height:36px;font-size:14px">?</div>
+      </div>
+      <button onclick="logout()" class="btn btn-secondary btn-sm">Logout</button>
+    </div>
+  </div>
+</nav>
+<div class="container" style="padding:28px 20px">
+  <!-- Stats Row -->
+  <div class="grid-4" style="gap:16px;margin-bottom:28px" id="stats-row">
+    <div class="stat-card">
+      <div class="stat-icon">⚡</div>
+      <div class="stat-label">My Points</div>
+      <div class="stat-value" id="stat-points">--</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">💬</div>
+      <div class="stat-label">Active Chats</div>
+      <div class="stat-value" id="stat-chats">--</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">📨</div>
+      <div class="stat-label">Pending Requests</div>
+      <div class="stat-value" id="stat-requests">--</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon">👥</div>
+      <div class="stat-label">Verified Users</div>
+      <div class="stat-value" id="stat-users">--</div>
+    </div>
+  </div>
+
+  <!-- Incoming requests -->
+  <div id="incoming-requests-section" style="display:none;margin-bottom:24px">
+    <div class="section-title">📬 Incoming Chat Requests</div>
+    <div id="incoming-requests-list" style="display:flex;flex-direction:column;gap:10px"></div>
+  </div>
+
+  <!-- Discover section -->
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:12px">
+    <div class="section-title" style="margin-bottom:0">🔍 Discover People</div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <select class="form-control form-select" id="gender-filter" style="width:140px;padding:8px 12px" onchange="loadProfiles(1)">
+        <option value="">All Genders</option>
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+        <option value="other">Other</option>
+      </select>
+      <button onclick="loadProfiles(1)" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+    </div>
+  </div>
+  <div id="profiles-grid" class="grid-profiles"></div>
+  <div id="profiles-pagination" class="pagination" style="justify-content:center"></div>
+</div>
+
+<!-- Profile Modal -->
+<div id="profile-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px">
+      <div id="modal-avatar" class="avatar avatar-lg"></div>
+      <div>
+        <div style="font-size:20px;font-weight:800" id="modal-name"></div>
+        <div style="font-size:13px;color:var(--text-muted)" id="modal-meta"></div>
+        <div id="modal-online-badge"></div>
+      </div>
+    </div>
+    <div id="modal-bio" style="font-size:14px;color:var(--text-muted);margin-bottom:20px"></div>
+    <div id="modal-request-section"></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button onclick="closeModal()" class="btn btn-secondary" style="flex:1">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/main.js"></script>
+<script>
+let currentUser = null;
+let currentPage = 1;
+let selectedUser = null;
+
+async function init() {
+  const res = await fetch('/api/auth/me');
+  const data = await res.json();
+  if (!data.loggedIn) { window.location.href='/login'; return; }
+  if (data.user.kyc_status !== 'verified') { window.location.href='/kyc'; return; }
+  currentUser = data.user;
+  document.getElementById('nav-points').textContent = '⚡ ' + data.user.points + ' pts';
+  document.getElementById('stat-points').textContent = data.user.points;
+  updateNavAvatar(data.user);
+  loadProfiles(1);
+  loadIncomingRequests();
+  loadStats();
+}
+
+function updateNavAvatar(user) {
+  const el = document.getElementById('nav-avatar');
+  if (user.avatar) {
+    el.outerHTML = `<img src="/uploads/avatars/${user.avatar}" style="width:36px;height:36px;border-radius:50%;object-fit:cover;cursor:pointer" onclick="window.location.href='/profile'" alt="">`;
+  } else {
+    el.textContent = user.full_name.charAt(0).toUpperCase();
+  }
+}
+
+async function loadStats() {
+  try {
+    const [convRes, reqRes] = await Promise.all([
+      fetch('/api/chat/conversations'),
+      fetch('/api/chat/requests/incoming')
+    ]);
+    const convData = await convRes.json();
+    const reqData = await reqRes.json();
+    document.getElementById('stat-chats').textContent = convData.conversations?.length || 0;
+    document.getElementById('stat-requests').textContent = reqData.requests?.length || 0;
+  } catch (_) {}
+}
+
+async function loadProfiles(page) {
+  currentPage = page;
+  const gender = document.getElementById('gender-filter').value;
+  const grid = document.getElementById('profiles-grid');
+  grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px"><div class="spinner" style="width:32px;height:32px"></div></div>';
+  try {
+    const res = await fetch(`/api/users/discover?page=${page}&gender=${gender}`);
+    const data = await res.json();
+    document.getElementById('stat-users').textContent = data.total || 0;
+    if (!data.users?.length) {
+      grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">👤</div><div class="empty-state-title">No profiles found</div><p>Try changing the filter</p></div>';
+      return;
+    }
+    grid.innerHTML = data.users.map(u => `
+      <div class="profile-card" onclick="openProfile('${u.uuid}','${escHtml(u.full_name)}','${u.gender}','${u.city||''}','${u.state||''}','${escHtml(u.bio||'')}','${u.avatar||''}',${u.is_online})">
+        <div class="profile-card-img">${u.avatar ? `<img src="/uploads/avatars/${u.avatar}" style="width:100%;height:100%;object-fit:cover">` : u.full_name.charAt(0).toUpperCase()}</div>
+        <div class="profile-card-body">
+          <div class="profile-card-name">${escHtml(u.full_name)} ${u.is_online?'<span class="badge badge-success" style="font-size:10px">●Online</span>':''}</div>
+          <div class="profile-card-meta">${u.gender} ${u.city?'• '+u.city:''} ${u.state?'• '+u.state:''}</div>
+          <div class="profile-card-bio">${escHtml(u.bio||'No bio added yet.')}</div>
+        </div>
+      </div>
+    `).join('');
+    renderPagination(data.total, data.limit, page);
+  } catch (err) {
+    grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><div class="empty-state-icon">⚠️</div><div class="empty-state-title">Failed to load profiles</div></div>';
+  }
+}
+
+function renderPagination(total, limit, current) {
+  const pages = Math.ceil(total / limit);
+  const p = document.getElementById('profiles-pagination');
+  if (pages <= 1) { p.innerHTML=''; return; }
+  let html = '';
+  for (let i = 1; i <= pages; i++) {
+    html += `<div class="page-btn ${i===current?'active':''}" onclick="loadProfiles(${i})">${i}</div>`;
+  }
+  p.innerHTML = html;
+}
+
+function openProfile(uuid, name, gender, city, state, bio, avatar, isOnline) {
+  selectedUser = { uuid, name };
+  document.getElementById('modal-name').textContent = name;
+  document.getElementById('modal-meta').textContent = `${gender}${city?' • '+city:''}${state?' • '+state:''}`;
+  document.getElementById('modal-bio').textContent = bio || 'No bio added yet.';
+  document.getElementById('modal-online-badge').innerHTML = isOnline ? '<span class="badge badge-success">● Online</span>' : '<span class="badge badge-muted">● Offline</span>';
+  const avatarEl = document.getElementById('modal-avatar');
+  if (avatar) {
+    avatarEl.innerHTML = `<img src="/uploads/avatars/${avatar}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+  } else {
+    avatarEl.textContent = name.charAt(0).toUpperCase();
+  }
+  document.getElementById('modal-request-section').innerHTML = `
+    <button onclick="sendChatRequest('${uuid}')" class="btn btn-primary" style="width:100%" id="chat-req-btn">💬 Send Chat Request</button>
+  `;
+  document.getElementById('profile-modal').style.display = 'flex';
+}
+
+function closeModal() {
+  document.getElementById('profile-modal').style.display = 'none';
+  selectedUser = null;
+}
+
+async function sendChatRequest(uuid) {
+  const btn = document.getElementById('chat-req-btn');
+  btn.disabled = true;
+  btn.textContent = 'Sending...';
+  try {
+    const res = await fetch('/api/chat/request', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ receiver_uuid: uuid })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast('Chat request sent!', 'success');
+      btn.textContent = '✅ Request Sent';
+      btn.className = 'btn btn-secondary';
+    } else {
+      showToast(data.message, 'error');
+      btn.disabled = false;
+      btn.textContent = '💬 Send Chat Request';
+    }
+  } catch (err) {
+    showToast('Network error', 'error');
+    btn.disabled = false;
+    btn.textContent = '💬 Send Chat Request';
+  }
+}
+
+async function loadIncomingRequests() {
+  try {
+    const res = await fetch('/api/chat/requests/incoming');
+    const data = await res.json();
+    if (!data.requests?.length) return;
+    const section = document.getElementById('incoming-requests-section');
+    const list = document.getElementById('incoming-requests-list');
+    section.style.display = 'block';
+    list.innerHTML = data.requests.map(r => `
+      <div class="card" style="padding:14px;display:flex;align-items:center;gap:14px;flex-wrap:wrap">
+        <div class="avatar">${r.sender_avatar ? `<img src="/uploads/avatars/${r.sender_avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover">` : r.sender_name.charAt(0)}</div>
+        <div style="flex:1"><div style="font-weight:700">${escHtml(r.sender_name)}</div><div style="font-size:12px;color:var(--text-muted)">Wants to chat with you • ${formatTime(r.created_at)}</div></div>
+        <div style="display:flex;gap:8px">
+          <button onclick="respondRequest(${r.id},'accept',this)" class="btn btn-success btn-sm">✅ Accept</button>
+          <button onclick="respondRequest(${r.id},'reject',this)" class="btn btn-danger btn-sm">❌ Reject</button>
+        </div>
+      </div>
+    `).join('');
+  } catch (_) {}
+}
+
+async function respondRequest(id, action, btn) {
+  btn.disabled = true;
+  try {
+    const res = await fetch(`/api/chat/request/${id}/respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(data.message, 'success');
+      if (action === 'accept' && data.conversationUuid) {
+        window.location.href = `/chat?conv=${data.conversationUuid}`;
+      } else {
+        loadIncomingRequests();
+      }
+    } else {
+      showToast(data.message, 'error');
+    }
+  } catch (_) {
+    showToast('Network error', 'error');
+  }
+}
+
+init();
+</script>
+</body>
+</html>

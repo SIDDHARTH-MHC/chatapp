@@ -1,0 +1,7 @@
+node_modules/
+.env
+uploads/kyc/*
+uploads/avatars/*
+!uploads/kyc/.gitkeep
+!uploads/avatars/.gitkeep
+*.log

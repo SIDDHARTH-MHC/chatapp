@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Panel — ChatConnect</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="admin-layout">
+  <!-- Sidebar -->
+  <div class="admin-sidebar">
+    <div style="padding:20px 20px 10px">
+      <a href="/" class="navbar-brand" style="font-size:18px">💬 ChatConnect</a>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px;text-transform:uppercase;letter-spacing:1px">Admin Panel</div>
+    </div>
+    <hr>
+    <div class="admin-nav-item active" onclick="showSection('dashboard',this)">📊 Dashboard</div>
+    <div class="admin-nav-item" onclick="showSection('users',this)">👥 Users</div>
+    <div class="admin-nav-item" onclick="showSection('kyc',this)" id="kyc-nav">🪪 KYC Verification</div>
+    <div class="admin-nav-item" onclick="showSection('messages',this)">💬 Messages</div>
+    <div class="admin-nav-item" onclick="showSection('settings',this)">⚙️ Settings</div>
+    <hr>
+    <div class="admin-nav-item" onclick="logout()" style="color:var(--danger)">🚪 Logout</div>
+  </div>
+
+  <!-- Content -->
+  <div class="admin-content">
+    <!-- Dashboard Section -->
+    <div id="section-dashboard">
+      <div class="page-header">
+        <h1 class="page-title">📊 Dashboard</h1>
+        <p class="page-subtitle">Overview of platform activity</p>
+      </div>
+      <div class="grid-4" style="gap:16px;margin-bottom:28px" id="admin-stats-grid">
+        <div class="stat-card"><div class="stat-label">Total Users</div><div class="stat-value" id="st-total">--</div></div>
+        <div class="stat-card"><div class="stat-label">Verified Users</div><div class="stat-value" style="color:var(--success)" id="st-verified">--</div></div>
+        <div class="stat-card"><div class="stat-label">Pending KYC</div><div class="stat-value" style="color:var(--warning)" id="st-kyc">--</div></div>
+        <div class="stat-card"><div class="stat-label">Online Now</div><div class="stat-value" style="color:var(--online)" id="st-online">--</div></div>
+        <div class="stat-card"><div class="stat-label">Total Messages</div><div class="stat-value" id="st-msgs">--</div></div>
+        <div class="stat-card"><div class="stat-label">Messages Today</div><div class="stat-value" style="color:var(--primary)" id="st-today">--</div></div>
+        <div class="stat-card"><div class="stat-label">Total Chats</div><div class="stat-value" id="st-convs">--</div></div>
+        <div class="stat-card"><div class="stat-label">Points in Circulation</div><div class="stat-value" style="color:var(--warning)" id="st-pts">--</div></div>
+      </div>
+      <div id="kyc-quick-section" style="display:none">
+        <div class="section-title">⚠️ Pending KYC Reviews</div>
+        <div id="kyc-quick-list"></div>
+        <button onclick="showSection('kyc',document.querySelector('[onclick*=\"kyc\"]'))" class="btn btn-secondary btn-sm" style="margin-top:10px">View All KYC →</button>
+      </div>
+    </div>
+
+    <!-- Users Section -->
+    <div id="section-users" style="display:none">
+      <div class="page-header">
+        <h1 class="page-title">👥 Users</h1>
+      </div>
+      <div style="display:flex;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+        <input type="text" class="form-control" id="user-search" placeholder="Search by name, email, phone..." style="max-width:300px" oninput="debounce(loadUsers,500)()">
+        <select class="form-control form-select" id="user-kyc-filter" style="width:160px" onchange="loadUsers(1)">
+          <option value="">All KYC Status</option>
+          <option value="pending">Pending</option>
+          <option value="submitted">Submitted</option>
+          <option value="verified">Verified</option>
+          <option value="rejected">Rejected</option>
+        </select>
+        <button onclick="loadUsers(1)" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>User</th><th>Contact</th><th>Location</th><th>Points</th><th>KYC</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead>
+            <tbody id="users-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="users-pagination" class="pagination" style="margin-top:16px"></div>
+    </div>
+
+    <!-- KYC Section -->
+    <div id="section-kyc" style="display:none">
+      <div class="page-header">
+        <h1 class="page-title">🪪 KYC Verification</h1>
+        <p class="page-subtitle">Review and approve or reject user identity documents</p>
+      </div>
+      <div id="kyc-list">
+        <div style="text-align:center;padding:40px"><div class="spinner" style="width:32px;height:32px"></div></div>
+      </div>
+    </div>
+
+    <!-- Messages Section -->
+    <div id="section-messages" style="display:none">
+      <div class="page-header"><h1 class="page-title">💬 Messages</h1></div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div class="data-table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Time</th><th>Sender</th><th>Message</th><th>Words</th><th>Points Cost</th></tr></thead>
+            <tbody id="msgs-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="msgs-pagination" class="pagination" style="margin-top:16px"></div>
+    </div>
+
+    <!-- Settings Section -->
+    <div id="section-settings" style="display:none">
+      <div class="page-header"><h1 class="page-title">⚙️ Settings</h1></div>
+      <div class="card" style="max-width:500px">
+        <div class="card-title">Points Configuration</div>
+        <div id="settings-alert"></div>
+        <form id="settings-form">
+          <div class="form-group">
+            <label class="form-label">Initial Points (on KYC approval)</label>
+            <input type="number" class="form-control" id="s-initial" min="0" max="10000">
+            <div class="form-hint">Points given to new verified users</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Points Cost Per Word (Sender)</label>
+            <input type="number" class="form-control" id="s-cost" min="1" max="100">
+            <div class="form-hint">Points deducted from sender per word</div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Points Reward Per Word (Receiver)</label>
+            <input type="number" class="form-control" id="s-reward" min="1" max="100">
+            <div class="form-hint">Points given to receiver per word</div>
+          </div>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Points Modal -->
+<div id="points-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <div class="modal-title" id="pts-modal-title">Adjust Points</div>
+    <div class="form-group">
+      <label class="form-label">Type</label>
+      <select class="form-control form-select" id="pts-type">
+        <option value="credit">Credit (Add)</option>
+        <option value="debit">Debit (Remove)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Amount</label>
+      <input type="number" class="form-control" id="pts-amount" min="1" placeholder="Points amount">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Reason</label>
+      <input type="text" class="form-control" id="pts-reason" placeholder="Reason for adjustment">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button onclick="submitPoints()" class="btn btn-primary" style="flex:1">Apply</button>
+      <button onclick="closePointsModal()" class="btn btn-secondary" style="flex:1">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- KYC View Modal -->
+<div id="kyc-modal" class="modal-overlay" style="display:none">
+  <div class="modal-box" style="max-width:640px">
+    <div class="modal-title">Review KYC Documents</div>
+    <div id="kyc-modal-content"></div>
+    <div style="display:flex;gap:10px;margin-top:16px">
+      <button onclick="approveKyc()" class="btn btn-success" style="flex:1">✅ Approve KYC</button>
+      <button onclick="showRejectForm()" class="btn btn-danger" style="flex:1">❌ Reject</button>
+      <button onclick="closeKycModal()" class="btn btn-secondary">Cancel</button>
+    </div>
+    <div id="reject-form" style="display:none;margin-top:14px">
+      <div class="form-group">
+        <label class="form-label">Rejection Reason</label>
+        <textarea class="form-control" id="reject-reason" rows="2" placeholder="Explain why the KYC is being rejected..."></textarea>
+      </div>
+      <button onclick="rejectKyc()" class="btn btn-danger btn-sm">Confirm Rejection</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+<script src="/js/main.js"></script>
+<script src="/js/admin.js"></script>
+</body>
+</html>

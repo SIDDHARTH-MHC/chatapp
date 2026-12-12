@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Register — ChatConnect</title>
+<link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<div class="page-auth" style="padding:40px 20px">
+  <div class="auth-box" style="max-width:520px">
+    <div style="text-align:center;margin-bottom:28px">
+      <a href="/" class="navbar-brand" style="justify-content:center">💬 ChatConnect</a>
+      <h1 class="auth-title" style="margin-top:16px">Create Account</h1>
+      <p class="auth-subtitle">Join 1000+ verified users today</p>
+    </div>
+    <div class="card">
+      <div id="alert-box"></div>
+      <form id="register-form">
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Full Name *</label>
+            <input type="text" class="form-control" id="full_name" placeholder="As on Aadhaar" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gender *</label>
+            <select class="form-control form-select" id="gender" required>
+              <option value="">Select</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">Email *</label>
+            <input type="email" class="form-control" id="email" placeholder="you@email.com" required>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Phone *</label>
+            <input type="tel" class="form-control" id="phone" placeholder="10-digit mobile" required maxlength="10">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Date of Birth *</label>
+          <input type="date" class="form-control" id="date_of_birth" required max="">
+        </div>
+        <div class="grid-2">
+          <div class="form-group">
+            <label class="form-label">City</label>
+            <input type="text" class="form-control" id="city" placeholder="e.g. Mumbai">
+          </div>
+          <div class="form-group">
+            <label class="form-label">State</label>
+            <select class="form-control form-select" id="state">
+              <option value="">Select State</option>
+              <option>Andhra Pradesh</option><option>Arunachal Pradesh</option><option>Assam</option>
+              <option>Bihar</option><option>Chhattisgarh</option><option>Delhi</option>
+              <option>Goa</option><option>Gujarat</option><option>Haryana</option>
+              <option>Himachal Pradesh</option><option>Jharkhand</option><option>Karnataka</option>
+              <option>Kerala</option><option>Madhya Pradesh</option><option>Maharashtra</option>
+              <option>Manipur</option><option>Meghalaya</option><option>Mizoram</option>
+              <option>Nagaland</option><option>Odisha</option><option>Punjab</option>
+              <option>Rajasthan</option><option>Sikkim</option><option>Tamil Nadu</option>
+              <option>Telangana</option><option>Tripura</option><option>Uttar Pradesh</option>
+              <option>Uttarakhand</option><option>West Bengal</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Bio</label>
+          <textarea class="form-control" id="bio" rows="2" placeholder="Tell people about yourself..."></textarea>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Password *</label>
+          <div style="position:relative">
+            <input type="password" class="form-control" id="password" placeholder="Min 8 characters" required style="padding-right:44px">
+            <button type="button" onclick="togglePwd()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted)">👁</button>
+          </div>
+          <div class="form-hint">Must be at least 8 characters</div>
+        </div>
+        <div class="alert alert-info" style="margin-bottom:16px">
+          🪪 After registration, you'll need to complete <strong>Aadhaar KYC</strong> to start chatting and receive 200 bonus points.
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%" id="reg-btn">
+          <span id="reg-btn-text">Create Account</span>
+        </button>
+      </form>
+    </div>
+    <div class="auth-footer">Already have an account? <a href="/login">Sign in</a></div>
+  </div>
+</div>
+<div id="toast-container"></div>
+<script src="/js/main.js"></script>
+<script>
+document.getElementById('date_of_birth').max = new Date(Date.now() - 18*365.25*24*60*60*1000).toISOString().split('T')[0];
+document.getElementById('register-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = document.getElementById('reg-btn');
+  const btnText = document.getElementById('reg-btn-text');
+  btn.disabled = true;
+  btnText.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px"></span> Creating...';
+  const alertBox = document.getElementById('alert-box');
+  alertBox.innerHTML = '';
+  const body = {
+    full_name: document.getElementById('full_name').value,
+    email: document.getElementById('email').value,
+    phone: document.getElementById('phone').value,
+    password: document.getElementById('password').value,
+    gender: document.getElementById('gender').value,
+    date_of_birth: document.getElementById('date_of_birth').value,
+    city: document.getElementById('city').value,
+    state: document.getElementById('state').value,
+    bio: document.getElementById('bio').value
+  };
+  try {
+    const res = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (data.success) {
+      alertBox.innerHTML = `<div class="alert alert-success">✅ ${data.message}</div>`;
+      showToast('Registration successful! Please login.', 'success');
+      setTimeout(() => window.location.href = '/login', 1500);
+    } else {
+      alertBox.innerHTML = `<div class="alert alert-danger">${data.message}</div>`;
+      btn.disabled = false;
+      btnText.textContent = 'Create Account';
+    }
+  } catch (err) {
+    alertBox.innerHTML = `<div class="alert alert-danger">Network error. Please try again.</div>`;
+    btn.disabled = false;
+    btnText.textContent = 'Create Account';
+  }
+});
+function togglePwd() {
+  const input = document.getElementById('password');
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+</script>
+</body>
+</html>
