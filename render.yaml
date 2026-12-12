@@ -1,8 +1,23 @@
-# ChatConnect on Render — Web Service + persistent uploads disk.
-# MySQL is NOT provided by Render; use an external host (PlanetScale, Aiven, Railway, etc.)
-# and set DB_* env vars in the Dashboard or below.
+# ChatConnect on Render — web app + private MySQL (same region / private network).
 
 services:
+  - type: pserv
+    name: chatapp-mysql
+    runtime: image
+    plan: starter
+    region: singapore
+    image:
+      url: docker.io/library/mysql:8.4
+    envVars:
+      - key: MYSQL_ROOT_PASSWORD
+        generateValue: true
+      - key: MYSQL_DATABASE
+        value: chatapp
+    disk:
+      name: mysql-data
+      mountPath: /var/lib/mysql
+      sizeGB: 10
+
   - type: web
     name: chatconnect
     runtime: node
@@ -23,15 +38,21 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: DB_HOST
-        sync: false
+        fromService:
+          type: pserv
+          name: chatapp-mysql
+          property: host
       - key: DB_PORT
         value: "3306"
       - key: DB_USER
-        sync: false
+        value: root
       - key: DB_PASSWORD
-        sync: false
+        fromService:
+          type: pserv
+          name: chatapp-mysql
+          envVarKey: MYSQL_ROOT_PASSWORD
       - key: DB_NAME
-        sync: false
+        value: chatapp
       - key: INITIAL_POINTS
         value: "200"
       - key: POINTS_COST_PER_WORD
