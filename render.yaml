@@ -1,35 +1,15 @@
-# ChatConnect on Render — web app + private MySQL (same region / private network).
+# ChatConnect on Render — free web tier (no persistent disk).
+# Set DB_* in the Dashboard (external MySQL) or upgrade plan and use the MySQL pserv variant.
 
 services:
-  - type: pserv
-    name: chatapp-mysql
-    runtime: image
-    plan: starter
-    region: singapore
-    image:
-      url: docker.io/library/mysql:8.4
-    envVars:
-      - key: MYSQL_ROOT_PASSWORD
-        generateValue: true
-      - key: MYSQL_DATABASE
-        value: chatapp
-    disk:
-      name: mysql-data
-      mountPath: /var/lib/mysql
-      sizeGB: 10
-
   - type: web
     name: chatconnect
     runtime: node
-    plan: starter
+    plan: free
     region: singapore
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
     healthCheckPath: /
-    disk:
-      name: chat-uploads
-      mountPath: /opt/render/project/src/uploads
-      sizeGB: 5
     envVars:
       - key: NODE_ENV
         value: production
@@ -38,21 +18,15 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       - key: DB_HOST
-        fromService:
-          type: pserv
-          name: chatapp-mysql
-          property: host
+        sync: false
       - key: DB_PORT
         value: "3306"
       - key: DB_USER
-        value: root
+        sync: false
       - key: DB_PASSWORD
-        fromService:
-          type: pserv
-          name: chatapp-mysql
-          envVarKey: MYSQL_ROOT_PASSWORD
+        sync: false
       - key: DB_NAME
-        value: chatapp
+        sync: false
       - key: INITIAL_POINTS
         value: "200"
       - key: POINTS_COST_PER_WORD
