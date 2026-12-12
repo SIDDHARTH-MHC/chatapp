@@ -8,33 +8,82 @@ function useSslForHost(host) {
   return host && !['localhost', '127.0.0.1'].includes(host);
 }
 
-function buildPoolConfig() {
+function loadCaBundle() {
+  const candidates = [
+    path.join(__dirname, 'tidb-isrg-root.pem'),
+    '/etc/ssl/certs/ca-certificates.crt',
+    '/etc/pki/tls/certs/ca-bundle.crt',
+    '/etc/ssl/cert.pem'
+  ];
+  for (const caPath of candidates) {
+    if (fs.existsSync(caPath)) return fs.readFileSync(caPath);
+  }
+  return undefined;
+}
+
+function sslOptions(host) {
+  if (!useSslForHost(host)) return undefined;
+  const ca = loadCaBundle();
+  const opts = { minVersion: 'TLSv1.2', rejectUnauthorized: true };
+  if (ca) opts.ca = ca;
+  return opts;
+}
+
+function buildPoolConfig(overrides = {}) {
   const base = {
     waitForConnections: true,
     connectionLimit: 10,
     queueLimit: 0,
-    charset: 'utf8mb4'
+    charset: 'utf8mb4',
+    ...overrides
   };
-  if (process.env.DATABASE_URL) {
+  const host = process.env.DB_HOST;
+  if (host) {
     return {
       ...base,
-      uri: process.env.DATABASE_URL,
-      ssl: useSslForHost(process.env.DB_HOST || 'remote') ? {} : undefined
+      host,
+      port: parseInt(process.env.DB_PORT, 10) || 3306,
+      user: process.env.DB_USER,
+      password: process.env.DB_PASSWORD,
+      database: process.env.DB_NAME,
+      ssl: sslOptions(host)
     };
   }
-  const host = process.env.DB_HOST || 'localhost';
+  const url = process.env.DATABASE_URL?.trim();
+  if (url) {
+    return {
+      ...base,
+      uri: url,
+      ssl: sslOptions('remote')
+    };
+  }
   return {
     ...base,
-    host,
+    host: 'localhost',
     port: parseInt(process.env.DB_PORT, 10) || 3306,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    ssl: useSslForHost(host) ? {} : undefined
+    ssl: sslOptions('localhost')
   };
 }
 
 const pool = mysql.createPool(buildPoolConfig());
+
+async function ensureDatabaseExists() {
+  const dbName = process.env.DB_NAME || 'chatapp';
+  if (!process.env.DB_HOST && !process.env.DATABASE_URL?.trim()) return;
+  const base = buildPoolConfig();
+  const conn = await mysql.createConnection({ ...base, database: undefined });
+  try {
+    const safe = dbName.replace(/`/g, '');
+    await conn.query(
+      `CREATE DATABASE IF NOT EXISTS \`${safe}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+    );
+  } finally {
+    await conn.end();
+  }
+}
 
 async function waitForDatabase(maxAttempts = 30) {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -43,7 +92,8 @@ async function waitForDatabase(maxAttempts = 30) {
       conn.release();
       return;
     } catch (err) {
-      console.log(`Database not ready (attempt ${attempt}/${maxAttempts}): ${err.message}`);
+      const detail = err.message || err.code || String(err);
+      console.log(`Database not ready (attempt ${attempt}/${maxAttempts}): ${detail}`);
       if (attempt === maxAttempts) throw err;
       await new Promise((resolve) => setTimeout(resolve, 2000));
     }
@@ -67,6 +117,7 @@ async function ensureSchema() {
 
 async function testConnection() {
   try {
+    await ensureDatabaseExists();
     await waitForDatabase();
     await ensureSchema();
     const conn = await pool.getConnection();
