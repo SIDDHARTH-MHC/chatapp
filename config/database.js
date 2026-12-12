@@ -74,6 +74,10 @@ async function ensureDatabaseExists() {
   const dbName = process.env.DB_NAME || 'chatapp';
   if (!process.env.DB_HOST && !process.env.DATABASE_URL?.trim()) return;
   const base = buildPoolConfig();
+  const host = base.host || 'remote';
+  console.log(
+    `TiDB/MySQL connect: user=${base.user} host=${host} port=${base.port} db=${dbName} ssl=${!!base.ssl}`
+  );
   const conn = await mysql.createConnection({ ...base, database: undefined });
   try {
     const safe = dbName.replace(/`/g, '');
@@ -116,17 +120,25 @@ async function ensureSchema() {
 }
 
 async function testConnection() {
-  try {
-    await ensureDatabaseExists();
-    await waitForDatabase();
-    await ensureSchema();
-    const conn = await pool.getConnection();
-    console.log('Database connected successfully');
-    conn.release();
-  } catch (err) {
-    console.error('Database connection failed:', err.message);
-    process.exit(1);
+  await ensureDatabaseExists();
+  await waitForDatabase();
+  await ensureSchema();
+  const conn = await pool.getConnection();
+  console.log('Database connected successfully');
+  conn.release();
+}
+
+/** Retry until TiDB credentials work (e.g. after reset in TiDB Cloud). */
+async function maintainDatabaseConnection() {
+  for (;;) {
+    try {
+      await testConnection();
+      return;
+    } catch (err) {
+      console.error('Database connection failed:', err.message);
+      await new Promise((resolve) => setTimeout(resolve, 15000));
+    }
   }
 }
 
-module.exports = { pool, testConnection };
+module.exports = { pool, testConnection, maintainDatabaseConnection };

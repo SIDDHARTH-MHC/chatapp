@@ -11,7 +11,9 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const jwt = require('jsonwebtoken');
-const { pool, testConnection } = require('./config/database');
+const { pool, testConnection, maintainDatabaseConnection } = require('./config/database');
+
+let dbReady = false;
 
 for (const dir of ['uploads/kyc', 'uploads/avatars']) {
   fs.mkdirSync(path.join(__dirname, dir), { recursive: true });
@@ -43,6 +45,18 @@ app.use('/api/users', userRoutes);
 app.use('/api/chat', chatRoutes);
 app.use('/api/kyc', kycRoutes);
 app.use('/api/admin', adminRoutes);
+
+app.get('/api/health', async (req, res) => {
+  if (!dbReady) {
+    return res.status(503).json({ ok: false, db: 'connecting' });
+  }
+  try {
+    await pool.query('SELECT 1');
+    res.json({ ok: true, db: 'up' });
+  } catch {
+    res.status(503).json({ ok: false, db: 'down' });
+  }
+});
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public/index.html')));
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public/login.html')));
@@ -173,8 +187,14 @@ io.on('connection', async (socket) => {
 
 const PORT = process.env.PORT || 3000;
 
-testConnection().then(() => {
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`ChatApp server running on port ${PORT}`);
-  });
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`ChatApp server running on port ${PORT}`);
 });
+
+maintainDatabaseConnection()
+  .then(() => {
+    dbReady = true;
+  })
+  .catch((err) => {
+    console.error('Database setup stopped:', err.message);
+  });
