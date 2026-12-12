@@ -7,7 +7,7 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm install --omit=dev
+    buildCommand: npm install --omit=dev --no-audit --no-fund
     startCommand: node server.js
     healthCheckPath: /
     envVars:

@@ -1,4 +1,8 @@
-require('dotenv').config();
+try {
+  require('dotenv').config();
+} catch {
+  /* dotenv optional when env is injected by the host */
+}
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
