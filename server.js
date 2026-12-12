@@ -11,9 +11,11 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const jwt = require('jsonwebtoken');
-const { pool, testConnection, maintainDatabaseConnection } = require('./config/database');
-
-let dbReady = false;
+const {
+  pool,
+  maintainDatabaseConnection,
+  isDbReady
+} = require('./config/database');
 
 for (const dir of ['uploads/kyc', 'uploads/avatars']) {
   fs.mkdirSync(path.join(__dirname, dir), { recursive: true });
@@ -40,6 +42,17 @@ const chatRoutes = require('./routes/chat');
 const kycRoutes = require('./routes/kyc');
 const adminRoutes = require('./routes/admin');
 
+app.use('/api', (req, res, next) => {
+  if (req.method === 'GET' && req.path === '/health') return next();
+  if (!isDbReady()) {
+    return res.status(503).json({
+      success: false,
+      message: 'Database is not connected yet. Check TiDB credentials on Render and retry.'
+    });
+  }
+  next();
+});
+
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/chat', chatRoutes);
@@ -47,7 +60,7 @@ app.use('/api/kyc', kycRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', async (req, res) => {
-  if (!dbReady) {
+  if (!isDbReady()) {
     return res.status(503).json({ ok: false, db: 'connecting' });
   }
   try {
@@ -191,10 +204,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`ChatApp server running on port ${PORT}`);
 });
 
-maintainDatabaseConnection()
-  .then(() => {
-    dbReady = true;
-  })
-  .catch((err) => {
-    console.error('Database setup stopped:', err.message);
-  });
+maintainDatabaseConnection().catch((err) => {
+  console.error('Database setup stopped:', err.message);
+});

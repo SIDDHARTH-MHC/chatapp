@@ -68,7 +68,13 @@ function buildPoolConfig(overrides = {}) {
   };
 }
 
+let dbReady = false;
+
 const pool = mysql.createPool(buildPoolConfig());
+
+function isDbReady() {
+  return dbReady;
+}
 
 async function ensureDatabaseExists() {
   const dbName = process.env.DB_NAME || 'chatapp';
@@ -132,13 +138,16 @@ async function testConnection() {
 async function maintainDatabaseConnection() {
   for (;;) {
     try {
+      dbReady = false;
       await testConnection();
+      dbReady = true;
       return;
     } catch (err) {
+      dbReady = false;
       console.error('Database connection failed:', err.message);
       await new Promise((resolve) => setTimeout(resolve, 15000));
     }
   }
 }
 
-module.exports = { pool, testConnection, maintainDatabaseConnection };
+module.exports = { pool, testConnection, maintainDatabaseConnection, isDbReady };
