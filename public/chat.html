@@ -58,7 +58,13 @@
 
 <div id="toast-container"></div>
 <script src="/js/main.js"></script>
-<script src="/socket.io/socket.io.js"></script>
+<script id="socket-io-client"></script>
+<script>
+  document.getElementById('socket-io-client').src =
+    location.hostname.includes('vercel.app')
+      ? 'https://chatconnect-32d2.onrender.com/socket.io/socket.io.js'
+      : '/socket.io/socket.io.js';
+</script>
 <script src="/js/chat.js"></script>
 </body>
 </html>

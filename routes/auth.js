@@ -31,7 +31,10 @@ router.post('/register', async (req, res) => {
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [uuid, full_name, email, phone, hash, gender, date_of_birth, city || null, state || null, bio || null, points, kycStatus]
     );
-    return res.json({ success: true, message: 'Registration successful. Please complete KYC to start chatting.' });
+    const message = autoKyc
+      ? 'Registration successful. Test account verified for E2E.'
+      : 'Registration successful. Please complete KYC to start chatting.';
+    return res.json({ success: true, message });
   } catch (err) {
     console.error('Register error:', err);
     return res.status(500).json({ success: false, message: 'Server error. Please try again.' });
