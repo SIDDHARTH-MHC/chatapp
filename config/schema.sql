@@ -131,11 +131,11 @@ VALUES (
   999999
 );
 
--- Indexes for performance
-CREATE INDEX IF NOT EXISTS idx_users_kyc_status ON users(kyc_status);
-CREATE INDEX IF NOT EXISTS idx_users_is_active ON users(is_active);
-CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages(conversation_id);
-CREATE INDEX IF NOT EXISTS idx_messages_sender ON messages(sender_id);
-CREATE INDEX IF NOT EXISTS idx_point_transactions_user ON point_transactions(user_id);
-CREATE INDEX IF NOT EXISTS idx_chat_requests_receiver ON chat_requests(receiver_id);
-CREATE INDEX IF NOT EXISTS idx_conversations_users ON conversations(user1_id, user2_id);
+-- Indexes for performance (omit IF NOT EXISTS: not supported on all MySQL builds)
+CREATE INDEX idx_users_kyc_status ON users(kyc_status);
+CREATE INDEX idx_users_is_active ON users(is_active);
+CREATE INDEX idx_messages_conversation ON messages(conversation_id);
+CREATE INDEX idx_messages_sender ON messages(sender_id);
+CREATE INDEX idx_point_transactions_user ON point_transactions(user_id);
+CREATE INDEX idx_chat_requests_receiver ON chat_requests(receiver_id);
+CREATE INDEX idx_conversations_users ON conversations(user1_id, user2_id);
