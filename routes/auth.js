@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
 const { pool } = require('../config/database');
+const { shouldAutoVerifyKyc, initialPointsForNewUser } = require('../config/e2e');
 
 router.post('/register', async (req, res) => {
   try {
@@ -22,10 +23,13 @@ router.post('/register', async (req, res) => {
     }
     const hash = await bcrypt.hash(password, 12);
     const uuid = uuidv4();
+    const autoKyc = shouldAutoVerifyKyc(email);
+    const points = autoKyc ? initialPointsForNewUser() : 0;
+    const kycStatus = autoKyc ? 'verified' : 'pending';
     await pool.execute(
       `INSERT INTO users (uuid, full_name, email, phone, password_hash, gender, date_of_birth, city, state, bio, points, kyc_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'pending')`,
-      [uuid, full_name, email, phone, hash, gender, date_of_birth, city || null, state || null, bio || null]
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [uuid, full_name, email, phone, hash, gender, date_of_birth, city || null, state || null, bio || null, points, kycStatus]
     );
     return res.json({ success: true, message: 'Registration successful. Please complete KYC to start chatting.' });
   } catch (err) {
@@ -59,11 +63,22 @@ router.post('/login', async (req, res) => {
       sameSite: 'lax',
       maxAge: 7 * 24 * 60 * 60 * 1000
     });
+    if (user.kyc_status !== 'verified' && shouldAutoVerifyKyc(user.email)) {
+      const pts = initialPointsForNewUser();
+      await pool.execute(
+        "UPDATE users SET kyc_status='verified', points=GREATEST(points, ?) WHERE id=?",
+        [pts, user.id]
+      );
+      user.kyc_status = 'verified';
+      user.points = Math.max(user.points, pts);
+    }
     await pool.execute('UPDATE users SET is_online = TRUE, last_seen = NOW() WHERE id = ?', [user.id]);
+    const redirect =
+      user.role === 'admin' ? '/admin' : user.kyc_status === 'verified' ? '/dashboard' : '/kyc';
     return res.json({
       success: true,
       user: { id: user.id, uuid: user.uuid, full_name: user.full_name, role: user.role, kyc_status: user.kyc_status, points: user.points, avatar: user.avatar },
-      redirect: user.role === 'admin' ? '/admin' : (user.kyc_status === 'verified' ? '/dashboard' : '/kyc')
+      redirect
     });
   } catch (err) {
     console.error('Login error:', err);
@@ -93,7 +108,16 @@ router.get('/me', async (req, res) => {
       [decoded.userId]
     );
     if (!rows.length) return res.json({ loggedIn: false });
-    return res.json({ loggedIn: true, user: rows[0] });
+    let user = rows[0];
+    if (user.kyc_status !== 'verified' && shouldAutoVerifyKyc(user.email)) {
+      const pts = initialPointsForNewUser();
+      await pool.execute(
+        "UPDATE users SET kyc_status='verified', points=GREATEST(points, ?) WHERE id=?",
+        [pts, user.id]
+      );
+      user = { ...user, kyc_status: 'verified', points: Math.max(user.points, pts) };
+    }
+    return res.json({ loggedIn: true, user });
   } catch (_) {
     return res.json({ loggedIn: false });
   }

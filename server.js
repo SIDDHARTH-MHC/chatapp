@@ -16,6 +16,7 @@ const {
   maintainDatabaseConnection,
   isDbReady
 } = require('./config/database');
+const { shouldAutoVerifyKyc, initialPointsForNewUser } = require('./config/e2e');
 
 for (const dir of ['uploads/kyc', 'uploads/avatars']) {
   fs.mkdirSync(path.join(__dirname, dir), { recursive: true });
@@ -83,14 +84,34 @@ app.get('/admin/*', (req, res) => res.sendFile(path.join(__dirname, 'public/admi
 
 const onlineUsers = new Map();
 
+function tokenFromSocketHandshake(socket) {
+  if (socket.handshake.auth?.token) return socket.handshake.auth.token;
+  const raw = socket.handshake.headers?.cookie;
+  if (!raw) return null;
+  const m = raw.match(/(?:^|;\s*)token=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : null;
+}
+
 io.use(async (socket, next) => {
   try {
-    const token = socket.handshake.auth?.token || socket.handshake.headers?.cookie?.split('token=')[1]?.split(';')[0];
+    const token = tokenFromSocketHandshake(socket);
     if (!token) return next(new Error('Unauthorized'));
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const [rows] = await pool.execute('SELECT id, full_name, avatar, kyc_status FROM users WHERE id=? AND is_active=TRUE', [decoded.userId]);
+    const [rows] = await pool.execute(
+      'SELECT id, full_name, email, avatar, kyc_status, points FROM users WHERE id=? AND is_active=TRUE',
+      [decoded.userId]
+    );
     if (!rows.length) return next(new Error('User not found'));
-    socket.user = rows[0];
+    let user = rows[0];
+    if (user.kyc_status !== 'verified' && shouldAutoVerifyKyc(user.email)) {
+      const pts = initialPointsForNewUser();
+      await pool.execute(
+        "UPDATE users SET kyc_status='verified', points=GREATEST(points, ?) WHERE id=?",
+        [pts, user.id]
+      );
+      user = { ...user, kyc_status: 'verified', points: Math.max(user.points, pts) };
+    }
+    socket.user = user;
     next();
   } catch (e) {
     next(new Error('Unauthorized'));

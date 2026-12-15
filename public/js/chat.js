@@ -20,8 +20,8 @@ async function init() {
 }
 
 function initSocket() {
-  const token = getCookie('token');
-  socket = io({ auth: { token } });
+  // Same-origin + cookie (Vercel proxies /socket.io to Render). httpOnly token is not readable in JS.
+  socket = io({ withCredentials: true });
   socket.on('connect', () => console.log('Socket connected'));
   socket.on('new_message', onNewMessage);
   socket.on('typing', data => {

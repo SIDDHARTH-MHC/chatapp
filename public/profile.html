@@ -120,13 +120,24 @@ let userData = null;
 
 async function init() {
   try {
-    const res = await fetch('/api/users/me');
+    const res = await fetch('/api/users/me', {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' }
+    });
     if (res.status === 401) { window.location.href='/login'; return; }
     const data = await res.json();
+    if (!data.success || !data.user) {
+      showToast(data.message || 'Could not load profile', 'error');
+      document.getElementById('profile-name').textContent = 'Profile unavailable';
+      return;
+    }
     userData = data.user;
     renderProfile(data.user);
     document.getElementById('nav-points').textContent = '⚡ ' + data.user.points + ' pts';
-  } catch (_) { window.location.href = '/login'; }
+  } catch (_) {
+    showToast('Could not load profile', 'error');
+    document.getElementById('profile-name').textContent = 'Profile unavailable';
+  }
 }
 
 function renderProfile(u) {

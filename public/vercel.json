@@ -1,0 +1,24 @@
+{
+  "rewrites": [
+    {
+      "source": "/socket.io/:path*",
+      "destination": "https://chatconnect-32d2.onrender.com/socket.io/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://chatconnect-32d2.onrender.com/api/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "destination": "https://chatconnect-32d2.onrender.com/uploads/:path*"
+    },
+    { "source": "/login", "destination": "/login.html" },
+    { "source": "/register", "destination": "/register.html" },
+    { "source": "/kyc", "destination": "/kyc.html" },
+    { "source": "/dashboard", "destination": "/dashboard.html" },
+    { "source": "/chat", "destination": "/chat.html" },
+    { "source": "/profile", "destination": "/profile.html" },
+    { "source": "/admin", "destination": "/admin/index.html" },
+    { "source": "/admin/:path*", "destination": "/admin/index.html" }
+  ]
+}
