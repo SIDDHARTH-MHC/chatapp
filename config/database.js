@@ -4,6 +4,7 @@ const mysql = require('mysql2/promise');
 require('dotenv').config();
 
 function useSslForHost(host) {
+  if (process.env.DB_SSL === 'false' || process.env.MYSQL_SSL === 'false') return false;
   if (process.env.DB_SSL === 'true' || process.env.MYSQL_SSL === 'true') return true;
   return host && !['localhost', '127.0.0.1'].includes(host);
 }
