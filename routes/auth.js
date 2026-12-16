@@ -101,6 +101,18 @@ router.post('/logout', async (req, res) => {
   return res.json({ success: true });
 });
 
+/** Lets cross-origin frontends (e.g. Vercel) pass the session JWT into Socket.io auth. */
+router.get('/socket-token', async (req, res) => {
+  try {
+    const token = req.cookies?.token;
+    if (!token) return res.status(401).json({ success: false, message: 'Not authenticated' });
+    jwt.verify(token, process.env.JWT_SECRET);
+    return res.json({ success: true, token });
+  } catch (_) {
+    return res.status(401).json({ success: false, message: 'Invalid session' });
+  }
+});
+
 router.get('/me', async (req, res) => {
   try {
     const token = req.cookies?.token;

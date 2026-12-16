@@ -11,7 +11,7 @@ async function init() {
   currentUser = data.user;
   document.getElementById('sidebar-points').textContent = '⚡ ' + data.user.points + ' pts';
   document.getElementById('chat-points').textContent = '⚡ ' + data.user.points + ' pts';
-  initSocket();
+  await initSocket();
   loadConversations();
   const params = new URLSearchParams(window.location.search);
   if (params.get('conv')) {
@@ -19,10 +19,37 @@ async function init() {
   }
 }
 
-function initSocket() {
-  // Same-origin + cookie (Vercel proxies /socket.io to Render). httpOnly token is not readable in JS.
-  socket = io({ withCredentials: true });
+const RENDER_SOCKET_ORIGIN = 'https://chatconnect-32d2.onrender.com';
+
+function needsCrossOriginSocket() {
+  return location.hostname.includes('vercel.app');
+}
+
+async function initSocket() {
+  const opts = {};
+  let url;
+  if (needsCrossOriginSocket()) {
+    const res = await fetch('/api/auth/socket-token', { credentials: 'same-origin' });
+    if (!res.ok) {
+      showToast('Chat connection failed — try signing in again', 'error');
+      return;
+    }
+    const data = await res.json();
+    if (!data.token) {
+      showToast('Chat connection failed', 'error');
+      return;
+    }
+    url = RENDER_SOCKET_ORIGIN;
+    opts.auth = { token: data.token };
+  } else {
+    opts.withCredentials = true;
+  }
+  socket = io(url, opts);
   socket.on('connect', () => console.log('Socket connected'));
+  socket.on('connect_error', (err) => {
+    console.error('Socket connect_error', err.message);
+    showToast('Chat realtime unavailable', 'warning');
+  });
   socket.on('new_message', onNewMessage);
   socket.on('typing', data => {
     if (data.userId !== currentUser.id) {
@@ -42,11 +69,6 @@ function initSocket() {
   socket.on('user_offline', data => updateUserOnlineStatus(data.userId, false));
   socket.on('error', data => showToast(data.message, 'error'));
   socket.on('new_notification', data => showToast(data.message, 'info'));
-}
-
-function getCookie(name) {
-  const v = document.cookie.match('(^|;)\\s*' + name + '\\s*=\\s*([^;]+)');
-  return v ? v.pop() : null;
 }
 
 function updateUserOnlineStatus(userId, isOnline) {
